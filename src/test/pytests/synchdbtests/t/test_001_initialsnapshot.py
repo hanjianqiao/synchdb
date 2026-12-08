@@ -282,14 +282,18 @@ def test_fdw_snapshot_selected_table_locks(pg_cursor, dbvendor, scenario):
 
         if scenario == "disconnect":
             wait_for_pg_row(pg_cursor, f"""
-                SELECT 1 WHERE NOT EXISTS (
-                    SELECT FROM synchdb_state_view WHERE name = '{name}'
-                     AND pid > 0 AND state NOT IN ('paused', 'stopped'))
+                SELECT 1 FROM synchdb_state_view
+                WHERE name = '{name}' AND pid <= 0 AND state = 'stopped'
             """)
             assert run_pg_query_one(pg_cursor, f"SELECT dummy FROM {db}.orders") == (719,)
             assert run_pg_query_one(pg_cursor, f"SELECT to_regclass('{db}.products')") == (None,)
             pg_cursor.execute("SELECT synchdb_start_engine_bgw(%s, 'initial')", (name,))
             assert pg_cursor.fetchone()[0] == 0
+            # The old worker's error remains visible until the new worker initializes.
+            wait_for_pg_row(pg_cursor, f"""
+                SELECT 1 FROM synchdb_state_view
+                WHERE name = '{name}' AND pid > 0 AND state <> 'stopped'
+            """)
         wait_for_connector_cdc(pg_cursor, name)
         assert not run_remote_query(dbvendor, lock_query)
         for table in ("orders", "products"):
