@@ -40,6 +40,8 @@ SynchDB 支援兩種快照引擎，每種引擎支援多種連接器類型：
 
 關閉時照常複製，並允許成功的完整快照接續 CDC，即使跨表資料可能來自不同時間點。兩種設定都沿用原有 CDC 位點邏輯。啟用讀鎖時，SynchDB 直接使用來源 FDW 已載入的用戶端函式庫。建置 SynchDB 無須另裝 MySQL 或 FreeTDS 開發套件。
 
+設定 `synchdb.fdw_snapshot_skip_failed_tables = on` 並重新載入設定後，FDW 複製某張表的資料失敗時，會回滾該表本次寫入的資料、將錯誤記入 `public.synchdb_fdw_snapshot_errors_<connector>`，並繼續複製其餘表。快照交易提交後，成功表的資料會保留；若仍有失敗表，連接器會在進入 CDC 前暫停。開啟此設定會啟用逐表複製子交易，即使 `synchdb.fdw_migrate_with_subtx` 為關閉。預設值為 `off`，沿用原有的複製策略。
+
 若加鎖的資料快照失敗，重試時會重新鎖住全部入選表、取得新的位點，並重新複製資料。
 
 ## **Oracle 和 OLR 連接器的 FDW 快照**

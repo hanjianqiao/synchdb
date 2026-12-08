@@ -20,6 +20,7 @@ AS $$
 DECLARE
     v_selected      text[];
     v_lock_server   oid;
+    v_skip_failed_tables boolean := current_setting('synchdb.fdw_snapshot_skip_failed_tables')::boolean;
     v_scn           numeric;    -- used by oracle connector
     v_case_json     jsonb;
     v_offset_json   jsonb;
@@ -300,7 +301,7 @@ BEGIN
     RAISE NOTICE 'Step 8: Migrating data with transforms from "%" to "%" (lookup: %.% for connector %)',
                  p_stage_schema, p_dest_schema, p_lookup_db, p_lookup_schema, p_connector_name;
 
-    IF p_use_subtx THEN
+    IF p_use_subtx OR v_skip_failed_tables THEN
 
         -- With per-table subtransactions
         IF v_connector IN ('oracle', 'olr') THEN
@@ -326,7 +327,7 @@ BEGIN
 				p_case_strategy,
                 null,
                 false, 0,
-                v_lock_server IS NULL,
+                v_lock_server IS NULL OR v_skip_failed_tables,
                 true
             );
         ELSIF v_connector = 'postgres' THEN
@@ -352,7 +353,7 @@ BEGIN
 				p_case_strategy,
                 p_lookup_schema,
                 false, 0,
-                v_lock_server IS NULL,
+                v_lock_server IS NULL OR v_skip_failed_tables,
                 true
             );
         ELSE

@@ -40,6 +40,8 @@ Set `synchdb.fdw_snapshot_lock_tables = on` in `postgresql.conf` and reload the 
 
 With locks disabled, a successful full snapshot can proceed to CDC even when different tables were read at different times. Both settings use the existing CDC offset handling. With locking enabled, SynchDB uses the client library already loaded by the source FDW. Building SynchDB requires no additional MySQL or FreeTDS development packages.
 
+Set `synchdb.fdw_snapshot_skip_failed_tables = on` and reload the configuration to keep successful tables when an FDW data copy fails for an individual table. SynchDB rolls back that table’s copy, records it in `public.synchdb_fdw_snapshot_errors_<connector>`, and continues copying the remaining tables. After the snapshot transaction commits, the connector pauses before CDC if errors remain. This setting enables per-table subtransactions for the copy even when `synchdb.fdw_migrate_with_subtx` is off. The default is `off`, which preserves the existing copy policy.
+
 If a locked data copy fails, the next attempt recopies the selected tables under a new lock and reads a fresh cutoff.
 
 ## **FDW Snapshot for Oracle and OLR Connectors**
